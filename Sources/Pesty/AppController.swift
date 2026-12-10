@@ -272,7 +272,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func toggleBar() {
-        if let bar = barController, bar.isPresented {
+        // A bar left up on another Space counts as hidden here: hiding it
+        // would make the hotkey look dead on this one.
+        if let bar = barController, bar.isPresented, bar.isOnActiveSpace {
             hideBar()
         } else {
             showBar()
@@ -321,6 +323,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             barController = BarWindowController()
         }
         barController?.show()
+        // If the panel still did not land on this Space, it is stuck on
+        // another one. A new panel joins every Space, so build one.
+        if let bar = barController, bar.isPresented, !bar.isOnActiveSpace {
+            bar.forceHide()
+            barController = BarWindowController()
+            barController?.show()
+        }
         startKeyMonitor()
     }
 

@@ -39,6 +39,10 @@ final class CopyToastController {
         if size.width > 0, size.height > 0 { panel.setContentSize(size) }
         let frame = screen.visibleFrame
         panel.setFrameOrigin(NSPoint(x: frame.midX - panel.frame.width / 2, y: frame.minY + 34))
+        // Same Space fix as the bar: send the behaviour again before ordering in.
+        let behavior = panel.collectionBehavior
+        panel.collectionBehavior = []
+        panel.collectionBehavior = behavior
         panel.alphaValue = 0
         panel.orderFrontRegardless()
 

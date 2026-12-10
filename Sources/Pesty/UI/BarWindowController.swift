@@ -46,6 +46,12 @@ final class BarWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    private static let spacesBehavior: NSWindow.CollectionBehavior =
+        [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+
+    /// True when the panel is on the Space the user is looking at.
+    var isOnActiveSpace: Bool { window?.isOnActiveSpace ?? false }
+
     private static let showDuration: TimeInterval = 0.22
     private static let hideDuration: TimeInterval = 0.16
 
@@ -70,7 +76,7 @@ final class BarWindowController: NSWindowController, NSWindowDelegate {
         panel.isOpaque = false
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        panel.collectionBehavior = Self.spacesBehavior
         panel.isMovable = false
         // Without this a stray close() would deallocate the panel and leave `window`
         // nil, which is another way to never show the bar again.
@@ -197,6 +203,14 @@ final class BarWindowController: NSWindowController, NSWindowDelegate {
 
         let token = beginTransition()
         phase = .showing(token)
+
+        // macOS can drop the panel's all-Spaces membership while it is ordered
+        // out. A Pesty that had run for a day kept its bar on one Space only, so
+        // the hotkey opened it on a Space the user was not looking at. Sending
+        // the behaviour again (cleared first, or AppKit skips an unchanged
+        // value) puts the panel back on every Space before it is ordered in.
+        panel.collectionBehavior = []
+        panel.collectionBehavior = Self.spacesBehavior
 
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
