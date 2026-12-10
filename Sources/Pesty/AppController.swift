@@ -683,12 +683,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let opt = flags.contains(.option)
         let shift = flags.contains(.shift)
 
-        // ⌘F focuses the search field, as in Paste and most Mac apps.
-        if code == kVK_ANSI_F, cmd, !shift, !ctrl, !opt {
-            _ = barController?.focusSearchAtEnd()
-            return nil
-        }
-
         if let digit = Self.quickPasteDigit(for: code),
            includes(Settings.shared.quickPasteModifier, in: flags) {
             let items = store.visibleItems
