@@ -142,6 +142,7 @@ enum ClipColorTheme: Int, CaseIterable, Identifiable {
     case `default`
     case vibrant
     case accentShades
+    case appIcon
 
     var id: Int { rawValue }
 
@@ -150,6 +151,7 @@ enum ClipColorTheme: Int, CaseIterable, Identifiable {
         case .default: String(localized: "Default")
         case .vibrant: String(localized: "Vibrant")
         case .accentShades: String(localized: "Accent shades")
+        case .appIcon: String(localized: "App icon")
         }
     }
 
@@ -161,6 +163,8 @@ enum ClipColorTheme: Int, CaseIterable, Identifiable {
             String(localized: "Use a stronger, higher-contrast version of each source app color.")
         case .accentShades:
             String(localized: "Give each source app a stable lighter or darker shade of one color.")
+        case .appIcon:
+            String(localized: "Color each card with its source app\u{2019}s icon color, like Paste.")
         }
     }
 }

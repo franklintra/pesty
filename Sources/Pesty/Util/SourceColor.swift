@@ -50,7 +50,81 @@ enum SourceColor {
                 for: bundleID?.isEmpty == false ? bundleID! : "unknown",
                 accentHex: Settings.shared.clipColorAccentHex
             )
+        case .appIcon:
+            return iconColor(for: bundleID)
         }
+    }
+
+    private static var iconColors: [String: Color] = [:]
+
+    /// The dominant color of the source app's icon, the way Paste tints its
+    /// card headers: Mail is blue, Photos red, Notes yellow. Icons with no
+    /// clear hue (a black terminal, a grey utility) get a neutral dark grey.
+    static func iconColor(for bundleID: String?) -> Color {
+        let key = bundleID ?? ""
+        if let cached = iconColors[key] { return cached }
+        let color = dominantColor(of: AppIconProvider.icon(forBundleID: bundleID))
+            ?? Color(red: 0.36, green: 0.38, blue: 0.42)
+        iconColors[key] = color
+        return color
+    }
+
+    private static func dominantColor(of image: NSImage) -> Color? {
+        let side = 32
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: side * 4, bitsPerPixel: 32)
+        else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = rep.bitmapData else { return nil }
+
+        // Weight each pixel by how colorful it is, bucket by hue, and average
+        // the strongest bucket: the hue a person would name for the icon.
+        let bins = 24
+        var weight = [Double](repeating: 0, count: bins)
+        var sumR = [Double](repeating: 0, count: bins)
+        var sumG = [Double](repeating: 0, count: bins)
+        var sumB = [Double](repeating: 0, count: bins)
+        var total = 0.0
+        for i in 0..<(side * side) {
+            let a = Double(data[i * 4 + 3]) / 255
+            guard a > 0.6 else { continue }
+            let r = Double(data[i * 4]) / 255 / a
+            let g = Double(data[i * 4 + 1]) / 255 / a
+            let b = Double(data[i * 4 + 2]) / 255 / a
+            let maxC = max(r, g, b), minC = min(r, g, b)
+            let sat = maxC > 0 ? (maxC - minC) / maxC : 0
+            guard sat > 0.28, maxC > 0.25 else { continue }
+            let d = maxC - minC
+            var hue: Double
+            if maxC == r { hue = (g - b) / d }
+            else if maxC == g { hue = (b - r) / d + 2 }
+            else { hue = (r - g) / d + 4 }
+            hue = ((hue / 6).truncatingRemainder(dividingBy: 1) + 1).truncatingRemainder(dividingBy: 1)
+            let bin = min(bins - 1, Int(hue * Double(bins)))
+            let w = sat * maxC
+            weight[bin] += w
+            sumR[bin] += r * w; sumG[bin] += g * w; sumB[bin] += b * w
+            total += w
+        }
+        guard total > 6, let best = weight.indices.max(by: { weight[$0] < weight[$1] }) else { return nil }
+        // Merge the neighbouring bins so a gradient icon keeps one color.
+        var r = 0.0, g = 0.0, b = 0.0, w = 0.0
+        for offset in -1...1 {
+            let bin = (best + offset + bins) % bins
+            r += sumR[bin]; g += sumG[bin]; b += sumB[bin]; w += weight[bin]
+        }
+        let ns = NSColor(srgbRed: r / w, green: g / w, blue: b / w, alpha: 1)
+        var hue: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0
+        ns.getHue(&hue, saturation: &sat, brightness: &bri, alpha: nil)
+        // Keep white header text readable on yellow and light icons.
+        return Color(hue: Double(hue),
+                     saturation: Double(min(1, max(0.55, sat * 1.05))),
+                     brightness: Double(min(0.92, max(0.55, bri))))
     }
 
     /// The ten deterministic shades for a given accent color, used by
