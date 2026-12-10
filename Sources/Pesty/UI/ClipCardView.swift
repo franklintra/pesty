@@ -20,7 +20,7 @@ struct ClipCardView: View {
             header
             body_
         }
-        .frame(width: Theme.cardWidth)
+        .frame(width: Theme.cardWidth, height: Theme.cardHeight)
         .clipShape(RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous))
         .background {
             if selected {
@@ -35,9 +35,9 @@ struct ClipCardView: View {
         .overlay(
             RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
                 .strokeBorder(selected ? Theme.selection : Theme.cardBorder,
-                              lineWidth: selected ? 1.5 : 1)
+                              lineWidth: selected ? 1.5 : 0.5)
         )
-        .shadow(color: .black.opacity(0.18), radius: 5, y: 2)
+        .shadow(color: .black.opacity(0.14), radius: 6, y: 2)
         .scaleEffect(hovering && !selected ? 1.015 : 1.0)
         .zIndex(selected ? 1 : 0)
         .animation(.spring(response: 0.32, dampingFraction: 0.72), value: selected)
@@ -50,30 +50,36 @@ struct ClipCardView: View {
             toggleSelection: { store.toggleSelection(item.id) },
             paste: { AppController.shared.pasteItem(item) }))
         .onDrag { ClipDragProvider.make(for: item) }
-        .contextMenu { menu }
+        .contextMenu {
+            if isConcealed { concealedMenu } else { menu }
+        }
         .task(id: item.id) { await loadPreview() }
     }
 
     private var header: some View {
-        ZStack {
+        ZStack(alignment: .leading) {
             headerColor
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(cardTypeLabel)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.headerText)
-                    Text(item.createdAt.clipRelativeLong)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.headerSubText)
-                }
-                .lineLimit(1)
-                Spacer(minLength: 4)
-                appIconTile
+            VStack(alignment: .leading, spacing: 1) {
+                Text(cardTypeLabel)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.headerText)
+                Text(item.createdAt.clipRelativeLong)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.headerSubText)
             }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 7)
+            .lineLimit(1)
+            .padding(.leading, 12)
+            .padding(.trailing, 70)
+        }
+        .overlay(alignment: .topTrailing) {
+            Image(nsImage: AppIconProvider.icon(forBundleID: item.sourceBundleID))
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 66, height: 66)
+                .offset(x: 6, y: -4)
         }
         .frame(height: Theme.headerHeight)
+        .clipped()
     }
 
     private var cardTypeLabel: String {
@@ -81,34 +87,87 @@ struct ClipCardView: View {
         return item.type.label
     }
 
-    private var appIconTile: some View {
-        RoundedRectangle(cornerRadius: 15, style: .continuous)
-            .fill(Color.white.opacity(0.14))
-            .overlay(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.14))
-            )
-            .frame(width: 56, height: 56)
-            .overlay(
-                Image(nsImage: AppIconProvider.icon(forBundleID: item.sourceBundleID))
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 48, height: 48)
-            )
-    }
-
     private var body_: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.horizontal, showsImage ? 0 : 13)
-                .padding(.top, showsImage ? 0 : 11)
-            footer
-                .padding(.horizontal, 13)
-                .padding(.bottom, 10)
+        Group {
+            if isConcealed {
+                concealedContent
+            } else if showsImage {
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        Text(metaLeft)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.black.opacity(0.38), in: Capsule())
+                            .padding(.bottom, 9)
+                    }
+                    .overlay(alignment: .bottomTrailing) { quickPasteHint.padding(9) }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    content
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 10)
+                    footer
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 9)
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.cardBody)
+    }
+
+    private var isConcealed: Bool { store.isConcealed(item.id) }
+
+    /// A password-manager copy: kept in memory for a few minutes, shown as
+    /// dots the way Paste masks hidden content, and pasted as the real value.
+    private var concealedContent: some View {
+        VStack(spacing: 10) {
+            Spacer(minLength: 0)
+            Image(systemName: "lock.fill")
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(Theme.cardTextTertiary)
+            Text(String(repeating: "•", count: min(12, max(6, item.charCount))))
+                .font(.system(size: 18, weight: .bold))
+                .tracking(2)
+                .foregroundStyle(Theme.cardTextPrimary.opacity(0.7))
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                Text(concealedExpiryText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.cardTextSecondary)
+                Spacer()
+            }
+            .overlay(alignment: .trailing) { quickPasteHint }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 9)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var concealedExpiryText: String {
+        guard let expiry = store.concealedExpiry(for: item.id) else { return String(localized: "Hidden") }
+        let minutes = max(1, Int(ceil(expiry.timeIntervalSinceNow / 60)))
+        return String(localized: "Hidden · forgotten in \(minutes) min")
+    }
+
+    @ViewBuilder
+    private var quickPasteHint: some View {
+        if index < 9, store.showsQuickPasteHints {
+            HStack(spacing: 2) {
+                Text(settings.quickPasteModifierDisplay)
+                Text("\(index + 1)")
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Theme.selection, in: Capsule())
+        }
     }
 
     /// Image clips, and file clips pointing at an image, which is how a copied
@@ -147,8 +206,8 @@ struct ClipCardView: View {
         default:
             Text(item.text ?? "")
                 .font(.system(size: 12.5))
-                .foregroundStyle(Theme.cardTextPrimary.opacity(0.9))
-                .lineLimit(10)
+                .foregroundStyle(Theme.cardTextPrimary.opacity(0.92))
+                .lineLimit(8)
                 .multilineTextAlignment(.leading)
         }
     }
@@ -160,7 +219,7 @@ struct ClipCardView: View {
             CheckerboardBackground()
             if let image = preview ?? ClipPreviewProvider.cachedImage(for: item) {
                 Image(nsImage: image)
-                    .resizable().interpolation(.medium).scaledToFit()
+                    .resizable().interpolation(.medium).scaledToFill()
             } else {
                 placeholder("photo")
             }
@@ -222,28 +281,19 @@ struct ClipCardView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.cardTextPrimary).lineLimit(1)
             }
-            HStack(alignment: .bottom, spacing: 6) {
-                // A path is worth reading in full, so it wraps rather than
-                // collapsing to an ellipsis; everything else stays one line.
-                Text(metaLeft)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.cardTextSecondary)
-                    .lineLimit(item.type == .file ? 3 : 1)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 4)
-                if index < 9 {
-                    HStack(spacing: 3) {
-                        Text(settings.quickPasteModifierDisplay)
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("\(index + 1)")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(Theme.cardTextTertiary)
-                }
-            }
+            // Paste centers the character count (or the path) under the
+            // preview and shows the quick-paste number only while the
+            // modifier is held.
+            Text(metaLeft)
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.cardTextSecondary)
+                .lineLimit(item.type == .file ? 2 : 1)
+                .multilineTextAlignment(item.type == .link ? .leading : .center)
+                .frame(maxWidth: .infinity, alignment: item.type == .link ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .overlay(alignment: .trailing) { quickPasteHint }
         }
-        .padding(.top, 8)
+        .padding(.top, 6)
     }
 
     private var isSingleImageFile: Bool {
@@ -291,6 +341,22 @@ struct ClipCardView: View {
             return "\(Int(size.width)) × \(Int(size.height))"
         case .color:
             return item.colorHex ?? String(localized: "Color")
+        }
+    }
+
+    /// Hidden clips never reach a pinboard, the editor or a share sheet:
+    /// those would write the secret somewhere that outlives the five minutes.
+    @ViewBuilder
+    private var concealedMenu: some View {
+        Button { AppController.shared.pasteItem(item) } label: {
+            Label("Paste", systemImage: "doc.on.clipboard")
+        }
+        Button { AppController.shared.copySelection(containing: item) } label: {
+            Label("Copy", systemImage: "doc.on.doc")
+        }
+        Divider()
+        Button(role: .destructive) { store.forgetConcealed(item.id) } label: {
+            Label("Forget Now", systemImage: "trash")
         }
     }
 

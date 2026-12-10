@@ -23,7 +23,11 @@ struct BarView: View {
         .overlay(alignment: .top) {
             VStack(spacing: 0) {
                 topBar
-                ClipTypeFilterBar()
+                // Paste has no type-filter row. It appears only while a
+                // filter is active (⌘⇧F), so the strip keeps Paste's layout.
+                if store.typeFilter != nil {
+                    ClipTypeFilterBar()
+                }
                 strip
             }
         }
@@ -52,30 +56,41 @@ struct BarView: View {
         }
     }
 
+    /// Paste centers the search button and the collection tabs; the extra
+    /// controls sit at the trailing edge without pushing the center over.
     private var topBar: some View {
         HStack(spacing: 14) {
+            searchIndicator
+            PinboardTabs()
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 160)
+        .overlay(alignment: .leading) {
             // The two builds sync through different systems: the App Store build uses
             // CloudKit, everything else uses iCloud Drive. Gate the button on whichever
             // one this build actually drives.
-            #if MAS
-            if settings.cloudKitSync { syncButton }
-            #else
-            if settings.iCloudSync { syncButton }
-            #endif
-            searchIndicator
-            PinboardTabs()
-                .layoutPriority(1)
-            Spacer(minLength: 8)
-            if store.multiSelectedIDs.count > 1 {
-                bulkDeleteButton
+            HStack {
+                #if MAS
+                if settings.cloudKitSync { syncButton }
+                #else
+                if settings.iCloudSync { syncButton }
+                #endif
             }
-            if store.hasUndoableDeletion {
-                undoButton
-            }
-            moreMenu
+            .padding(.leading, 18)
         }
-        .padding(.horizontal, 18)
-        .frame(height: 56)
+        .overlay(alignment: .trailing) {
+            HStack(spacing: 10) {
+                if store.multiSelectedIDs.count > 1 {
+                    bulkDeleteButton
+                }
+                if store.hasUndoableDeletion {
+                    undoButton
+                }
+                moreMenu
+            }
+            .padding(.trailing, 14)
+        }
+        .frame(height: 50)
     }
 
     private var syncButton: some View {
@@ -220,8 +235,8 @@ struct BarView: View {
                     }
                 }
                 .padding(.horizontal, Theme.cardStripHorizontalPadding)
-                .padding(.top, 10)
-                .padding(.bottom, 26)
+                .padding(.top, 4)
+                .padding(.bottom, 18)
                 .animation(.spring(response: 0.34, dampingFraction: 0.8), value: store.visibleItems.count)
                 .id(Self.stripStartID)
             }

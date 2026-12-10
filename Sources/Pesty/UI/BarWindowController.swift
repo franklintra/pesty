@@ -91,7 +91,8 @@ final class BarWindowController: NSWindowController, NSWindowDelegate {
             let glass = NSGlassEffectView()
             glass.contentView = glassContent
             glass.cornerRadius = Theme.cornerRadius
-            glass.tintColor = NSColor.black.withAlphaComponent(0.12)
+            // Paste's bar is a light frosted sheet in Light Mode.
+            glass.tintColor = NSColor.windowBackgroundColor.withAlphaComponent(0.42)
             glass.style = .regular
             panel.contentView = glass
             panel.hasShadow = false

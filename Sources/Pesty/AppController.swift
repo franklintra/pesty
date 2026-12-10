@@ -17,6 +17,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var previewWindow: NSWindow?
     private var previewedItemID: UUID?
     private var keyMonitor: Any?
+    private var flagsMonitor: Any?
     #if !MAS
     private var notedBlockedDirectPaste = false
     #endif
@@ -642,10 +643,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self else { return event }
             return self.handleKey(event)
         }
+        // Paste shows the ⌘1-⌘9 numbers only while the modifier is held.
+        flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            guard let self else { return event }
+            let held = self.includes(Settings.shared.quickPasteModifier, in: event.modifierFlags)
+            if self.store.showsQuickPasteHints != held { self.store.showsQuickPasteHints = held }
+            return event
+        }
     }
 
     private func stopKeyMonitor() {
         if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil }
+        if let m = flagsMonitor { NSEvent.removeMonitor(m); flagsMonitor = nil }
+        store.showsQuickPasteHints = false
     }
 
     private func handleKey(_ event: NSEvent) -> NSEvent? {

@@ -4,11 +4,19 @@ struct PinboardTabs: View {
     @Bindable private var store = ClipboardStore.shared
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // Sized to its tabs so the bar can center them, as Paste does; it
+        // scrolls only when there are more tabs than the bar can hold.
+        ViewThatFits(in: .horizontal) {
+            tabs
+            ScrollView(.horizontal, showsIndicators: false) { tabs }
+        }
+    }
+
+    private var tabs: some View {
             HStack(spacing: 8) {
                 pill(title: String(localized: "Clipboard"),
                      dot: nil,
-                     icon: "clock",
+                     icon: "clock.arrow.circlepath",
                      selected: store.source == .history) {
                     store.source = .history; store.selectFirst()
                 }
@@ -32,15 +40,13 @@ struct PinboardTabs: View {
 
                 Button(action: addPinboard) {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 14, weight: .regular))
                         .foregroundStyle(Theme.chromeTextSecondary)
                         .frame(width: 26, height: 26)
-                        .background(Theme.fieldBG, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .help("New Pinboard")
             }
-        }
     }
 
     private func pill(title: String, dot: Color?, icon: String? = nil,
