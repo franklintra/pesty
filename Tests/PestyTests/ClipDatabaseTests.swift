@@ -52,7 +52,7 @@ final class ClipDatabaseTests: XCTestCase {
         store.saveNow()
 
         store.delete(store.history.first { $0.text == "drop" }!, permanently: true)
-        store.deletePinboard(board.id)
+        store.deletePinboard(board.id) { _, _ in true }
         store.saveNow()
 
         let again = reopen()

@@ -25,11 +25,22 @@ enum Theme {
     static let chromeTextTertiary = Color.primary.opacity(0.38)
 
     static let cardTextPrimary = Color.black.opacity(0.82)
-    static let cardTextSecondary = Color.black.opacity(0.52)
-    static let cardTextTertiary = Color.black.opacity(0.34)
+    static let cardTextSecondary = Color.black.opacity(0.64)
+    static let cardTextTertiary = Color.black.opacity(0.58)
 
+    // Card headers keep Paste's white text; upstream's contrast color is used elsewhere.
     static let headerText = Color.white
     static let headerSubText = Color.white.opacity(0.78)
+
+    static func textColor(on background: Color) -> Color {
+        guard let rgb = NSColor(background).usingColorSpace(.sRGB) else { return .white }
+        func linear(_ component: CGFloat) -> CGFloat {
+            component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(rgb.redComponent)
+            + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent)
+        return luminance > 0.179 ? .black : .white
+    }
 
     static let fieldBG = Color.primary.opacity(0.07)
     static let pillBG = Color.clear

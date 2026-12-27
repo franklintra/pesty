@@ -60,10 +60,11 @@ struct ClipCardView: View {
         ZStack(alignment: .leading) {
             headerColor
             VStack(alignment: .leading, spacing: 1) {
-                Text(cardTypeLabel)
+                Text(item.cardTitle)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.headerText)
-                Text(item.createdAt.clipRelativeLong)
+                    .help(item.cardTitle)
+                Text(headerDetail)
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.headerSubText)
             }
@@ -82,9 +83,9 @@ struct ClipCardView: View {
         .clipped()
     }
 
-    private var cardTypeLabel: String {
-        if item.type == .file, item.fileURLs.count > 1 { return String(localized: "\(item.fileURLs.count) files") }
-        return item.type.label
+    private var headerDetail: String {
+        guard item.titleOverride != nil else { return item.createdAt.clipRelativeLong }
+        return "\(item.type.label) · \(item.createdAt.clipRelative)"
     }
 
     private var body_: some View {
@@ -182,11 +183,12 @@ struct ClipCardView: View {
         case .image:
             imageCanvas
         case .color:
+            let swatch = Color(hex: item.colorHex ?? "") ?? .black
             ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color(hex: item.colorHex ?? "#000") ?? .black)
+                RoundedRectangle(cornerRadius: 8).fill(swatch)
                 Text(item.colorHex ?? "")
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white).shadow(radius: 1)
+                    .foregroundStyle(Theme.textColor(on: swatch))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .file:
@@ -241,7 +243,7 @@ struct ClipCardView: View {
                 Image(systemName: "doc.fill").font(.system(size: 32))
                     .foregroundStyle(headerColor)
             }
-            Text(item.displayTitle).font(.system(size: 12))
+            Text(item.contentTitle).font(.system(size: 12))
                 .foregroundStyle(Theme.cardTextSecondary).lineLimit(2)
                 .multilineTextAlignment(.center)
             if fileInfo?.isMissing == true {
@@ -277,7 +279,7 @@ struct ClipCardView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 3) {
             if item.type == .link {
-                Text(item.displayTitle)
+                Text(item.contentTitle)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.cardTextPrimary).lineLimit(1)
             }
@@ -407,6 +409,11 @@ struct ClipCardView: View {
         Button { renameItem() } label: {
             Label("Rename…", systemImage: "pencil.line")
         }
+        if item.titleOverride != nil {
+            Button { store.setTitle("", for: item) } label: {
+                Label("Reset Title", systemImage: "arrow.uturn.backward")
+            }
+        }
 
         Divider()
 
@@ -420,7 +427,7 @@ struct ClipCardView: View {
                         Label {
                             Text(b.name)
                         } icon: {
-                            Image(nsImage: Self.pinboardMenuIcon(color: NSColor(b.color)))
+                            Image(nsImage: PinboardTabs.menuIcon(color: NSColor(b.color)))
                                 .renderingMode(.original)
                         }
                     }
@@ -480,17 +487,6 @@ struct ClipCardView: View {
             let board = store.addPinboard(name: name)
             store.saveToPinboard(item, boardID: board.id)
         }
-    }
-
-    private static func pinboardMenuIcon(color: NSColor) -> NSImage {
-        let size = NSSize(width: 12, height: 12)
-        let image = NSImage(size: size, flipped: false) { rect in
-            color.setFill()
-            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-            return true
-        }
-        image.isTemplate = false
-        return image
     }
 }
 
