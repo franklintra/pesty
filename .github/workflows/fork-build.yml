@@ -1,0 +1,48 @@
+# Fork only: tests, then builds the unsigned Release app for one Apple silicon
+# Mac. It is signed on the Mac at install time.
+name: Fork build
+
+on:
+  push:
+    branches: ['merge/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select the newest Xcode 26
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && swift --version
+      - run: swift test
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select the newest Xcode 26
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && swift --version
+      - name: Build
+        run: VERSION=1.4.0 BUILD=901 ./scripts/build_app.sh
+      - name: Package
+        run: |
+          mkdir -p artifact
+          ditto -c -k --keepParent packaging/Pesty.app artifact/Pesty.app.zip
+          echo "$GITHUB_SHA" > artifact/COMMIT
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: artifact
+          retention-days: 14
